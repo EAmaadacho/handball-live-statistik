@@ -43,7 +43,7 @@ Es gibt bewusst keinen Login: Wer den passenden geheimen Link hat, darf die zuge
 |---|---|
 | Client | Flutter Web (Dart), go_router für Adressen wie `/spiel/17/live`, provider |
 | Server | Dart mit shelf und shelf_router |
-| Schnittstelle | REST, beschrieben in [api.yaml](api.yaml) (OpenAPI 3); Client- und Server-Modelle erzeugt der OpenAPI Generator |
+| Schnittstelle | REST, beschrieben in [api.yaml](api.yaml) (OpenAPI 3); Client- und Server-Modelle erzeugt der OpenAPI Generator. Dazu ein WebSocket pro Spiel für die Live-Ansicht ([ADR-007](docs/adr/007-websocket-statt-polling.md)) |
 | Speicherung | JSON-Dateien für Teams und laufende Spiele (`data/teams.json`, `data/games/<id>.json`), beendete Spiele in SQLite (`data/archive.db`), Vereinslogos als Dateien (`data/logos/`) ([ADR-004](docs/adr/004-json-dateien-und-sqlite-archiv.md)) |
 | CI | GitHub Actions |
 
@@ -53,8 +53,9 @@ Grundlage ist die Kursvorlage des Moduls ([ADR-001](docs/adr/001-kursvorlage-als
 
 ```
 Browser (Flutter Web)  ──HTTP/JSON──>  Dart-Server (shelf)
+                       <──WebSocket───  (schickt jede Änderung sofort)
   Ticker-Seite                          api/      Handler, prüfen Links, übersetzen JSON
-  Live-Seite (fragt jede Sekunde)       domain/   Fachlogik und Handballregeln
+  Live-Seite (horcht auf ihr Spiel)     domain/   Fachlogik und Handballregeln
                                         storage/  JSON-Dateien, SQLite-Archiv, Logos
 ```
 
@@ -63,11 +64,12 @@ Die Architekturentscheidungen stehen als ADRs in [docs/adr/](docs/adr/):
 | ADR | Entscheidung |
 |---|---|
 | [001](docs/adr/001-kursvorlage-als-basis.md) | Kursvorlage als Basis |
-| [002](docs/adr/002-polling-statt-websocket.md) | Polling jede Sekunde statt WebSocket |
+| [002](docs/adr/002-polling-statt-websocket.md) | Polling jede Sekunde statt WebSocket (ersetzt durch 007) |
 | [003](docs/adr/003-spieluhr-auf-dem-server.md) | Spieluhr läuft auf dem Server |
 | [004](docs/adr/004-json-dateien-und-sqlite-archiv.md) | JSON-Datei pro Spiel, beendete Spiele in SQLite |
 | [005](docs/adr/005-geheime-links-statt-login.md) | Geheime Links statt Login |
 | [006](docs/adr/006-spielstand-aus-ereignissen-berechnen.md) | Spielstand und Statistik aus den Ereignissen berechnen |
+| [007](docs/adr/007-websocket-statt-polling.md) | WebSocket pro Spiel statt Polling |
 
 **Schichten im Server.** Die Fachlogik in `server_application/lib/domain/` kennt weder HTTP noch Dateien noch die Systemzeit. Die aktuelle Zeit wird übergeben, damit Tests eine feste Uhr nutzen können. Die Objekte sind unveränderlich: Jede Aktion liefert ein neues Spiel. Verstößt eine Aktion gegen eine Regel, wirft die Fachlogik eine `RuleViolation` mit deutscher Meldung, die der Server als HTTP 409 zurückgibt, z. B. „Nur 2 Auszeiten pro Halbzeit.“
 

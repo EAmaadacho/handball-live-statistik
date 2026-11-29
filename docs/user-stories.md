@@ -97,7 +97,7 @@ Beispiel für alle Stories: TV Mettmann (Heim) gegen HSG Hilden. Im Kader des TV
 
 ## L – Live ansehen
 
-- <a id="l1"></a>**L1 (Muss)** Als Zuschauer sehe ich über den Zuschauer-Link oben Spielstand und Spielzeit, darunter die Reiter „Verlauf“ (neuestes Ereignis oben) und „Statistik“, ohne neu zu laden (Aktualisierung jede Sekunde).
+- <a id="l1"></a>**L1 (Muss)** Als Zuschauer sehe ich über den Zuschauer-Link oben Spielstand und Spielzeit, darunter die Reiter „Verlauf“ (neuestes Ereignis oben) und „Statistik“, ohne neu zu laden (jede Änderung erscheint sofort).
   - <a id="l1-1"></a>L1.1 Bricht die Verbindung ab, zeigt die Live-Ansicht „Verbindung unterbrochen“ mit dem letzten Stand und holt sich danach von selbst den aktuellen Stand.
 - <a id="l2"></a>**L2 (Muss)** Im Reiter „Statistik“ sehe ich den Halbzeitstand und je Spieler: Tore, Würfe, Wurfquote, 7-Meter-Quote, technische Fehler, Strafen; je Torwart Paraden, Gegentore und Paradenquote.
   - <a id="l2-1"></a>L2.1 Max trifft 4 von 5 Siebenmetern → 7-Meter-Quote 80 %.
@@ -149,4 +149,4 @@ Regelquellen: IHF-Regeln Hallenhandball ([R2](#r2): Regel 16:5/16:6; [R6](#r6): 
 
 ## Erweiterungen (außerhalb dieses Projekts)
 
-Liga mit Spielplan und Tabelle (wie nuLiga) · persönliche Konten · WebSocket statt Polling · CSV-Export · Wurfposition
+Liga mit Spielplan und Tabelle (wie nuLiga) · persönliche Konten · CSV-Export · Wurfposition

@@ -1,6 +1,6 @@
 # ADR-002 Polling statt WebSocket
 
-- Status: angenommen
+- Status: ersetzt durch [ADR-007](007-websocket-statt-polling.md)
 - Datum: 20.11.2026
 
 ## Kontext

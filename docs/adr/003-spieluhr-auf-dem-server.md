@@ -21,6 +21,6 @@ Der Server speichert nur drei Werte: `läuft` (ja/nein), `gestartetUm` (echte Uh
 ## Konsequenzen
 
 - Der Server stempelt jedes Ereignis selbst mit der Spielzeit. Spätere Korrekturen der Uhr ändern diese Zeit nicht ([U2.1](../user-stories.md#u2-1)).
-- Die laufende Uhr ändert die Versionsnummer nicht ([ADR-002](002-polling-statt-websocket.md)).
+- Die laufende Uhr ändert die Versionsnummer nicht, und der Server schickt dafür keine Nachricht an die Live-Ansicht ([ADR-007](007-websocket-statt-polling.md)).
 - Jede Antwort enthält die fertig berechnete Spielzeit. Der Client zählt nur bis zur nächsten Antwort weiter, so stört eine falsch gestellte Handy-Uhr nicht.
 - Tests nutzen eine feste Uhr, z. B. „jetzt ist 10:32:14“ → 23:14.

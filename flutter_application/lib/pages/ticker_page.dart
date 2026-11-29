@@ -19,7 +19,7 @@ import '../widgets/scoreboard.dart';
 import '../widgets/section_heading.dart';
 import '../widgets/ticker_controls.dart';
 import '../widgets/ticker_history.dart';
-import 'live_page.dart' show livePollInterval;
+import 'live_page.dart' show reconnectDelay;
 
 /// A substitution waiting for its second tap (E5.2).
 ///
@@ -54,23 +54,43 @@ class _TickerPageState extends State<TickerPage> {
   GameState? _state;
   bool _offline = false;
   _Swap? _swap;
-  Timer? _timer;
+  StreamSubscription<GameState>? _live;
+  Timer? _reconnect;
 
   GameSource get _source => context.read<GameSource>();
 
   @override
   void initState() {
     super.initState();
-    _load();
-    _timer = Timer.periodic(livePollInterval, (_) => _load());
+    _listen();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _live?.cancel();
+    _reconnect?.cancel();
     super.dispose();
   }
 
+  /// Listens on the live channel like the live page (ADR-007), so the
+  /// clock counts on and a second ticker device sees each change.
+  void _listen() {
+    _live = _source.watchState(widget.gameId).listen(
+        (state) => setState(() {
+              _state = state;
+              _offline = false;
+            }),
+        onError: (_) => setState(() => _offline = true),
+        onDone: _listenAgainLater);
+  }
+
+  void _listenAgainLater() {
+    if (!mounted) return;
+    setState(() => _offline = true);
+    _reconnect = Timer(reconnectDelay, _listen);
+  }
+
+  /// Loads the state once, right after the ticker sent a change.
   Future<void> _load() async {
     try {
       final state = await _source.loadState(widget.gameId);

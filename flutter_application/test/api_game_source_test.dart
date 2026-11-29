@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:async/async.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_application/data/api_game_source.dart';
 import 'package:flutter_application/data/game_source.dart';
 import 'package:flutter_application/data/models.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openapi/api.dart' as api;
+import 'package:stream_channel/stream_channel.dart';
 
 const _id = 'ydVsnTnc';
 const _code = 'x9Fw3cNs7Ke2Hy5D';
@@ -174,12 +177,7 @@ class _FakeServer {
       return http.Response(
           '', request.headers['X-Ticker-Code'] == _code ? 204 : 403);
     }
-    if (request.method == 'GET' && path == '/games/$_id') {
-      final known = request.url.queryParameters['version'];
-      return known == '${game['version']}'
-          ? http.Response('', 204)
-          : _json(game);
-    }
+    if (request.method == 'GET' && path == '/games/$_id') return _json(game);
     if (nextAnswer case final answer?) {
       nextAnswer = null;
       return answer;
@@ -218,20 +216,81 @@ void main() {
     expect(s.goalkeeperOf(Side.home), 'nora1');
   });
 
-  test('ADR-002 nothing new (204): the app counts the clock on by itself',
-      () async {
-    await source.loadState(_id);
-    time = time.add(const Duration(seconds: 5));
-    final s = (await source.loadState(_id))!;
-    expect(server.requests.last.url.queryParameters['version'], '7');
-    expect(s.clockSeconds, 2332);
-    expect(s.penalties.single.secondsLeft, 77);
-  });
+  group('L1 the live channel of the game (ADR-007)', () {
+    late StreamChannelController<dynamic> socket;
+    late List<Uri> connectedTo;
 
-  test('E5_4 after 2 minutes Nico is back on the bench of Hilden', () async {
-    await source.loadState(_id);
-    time = time.add(const Duration(seconds: 82));
-    expect((await source.loadState(_id))!.bench[Side.away], contains('a8'));
+    setUp(() {
+      socket = StreamChannelController();
+      connectedTo = [];
+      final client = api.ApiClient(basePath: 'http://server:8080')
+        ..client = MockClient(server.handle);
+      source = ApiGameSource(client, now: () => time, connect: (uri) {
+        connectedTo.add(uri);
+        return socket.local;
+      });
+    });
+
+    test('L1 the app connects to ws://…/games/{id}/live', () {
+      source.watchState(_id).listen((_) {});
+
+      expect(connectedTo.single.toString(), 'ws://server:8080/games/$_id/live');
+    });
+
+    test('L1 each message of the server becomes the new state', () async {
+      final states = StreamQueue(source.watchState(_id));
+
+      socket.foreign.sink.add(jsonEncode(_game()));
+      final first = await states.next;
+      socket.foreign.sink.add(jsonEncode(_game()
+        ..['version'] = 8
+        ..['score'] = {'home': 16, 'away': 13}));
+      final afterGoal = await states.next;
+
+      expect(first.goals[Side.home], 15);
+      expect(afterGoal.goals[Side.home], 16);
+      await states.cancel();
+    });
+
+    test('L1 the stream ends when the connection breaks (L1.1)', () async {
+      final states = StreamQueue(source.watchState(_id));
+
+      socket.foreign.sink.add(jsonEncode(_game()));
+      await states.next;
+      await socket.foreign.sink.close();
+
+      expect(await states.hasNext, isFalse);
+    });
+
+    test('ADR-003 between two messages the clock counts on every second',
+        () {
+      fakeAsync((async) {
+        final states = <GameState>[];
+        source.watchState(_id).listen(states.add);
+        socket.foreign.sink.add(jsonEncode(_game()));
+        async.flushMicrotasks();
+
+        time = time.add(const Duration(seconds: 1));
+        async.elapse(const Duration(seconds: 1));
+
+        expect(states.map((s) => s.clockSeconds), [2327, 2328]);
+      });
+    });
+
+    test('E5_4 after 2 minutes Nico is back on the bench of Hilden', () {
+      fakeAsync((async) {
+        final states = <GameState>[];
+        source.watchState(_id).listen(states.add);
+        socket.foreign.sink.add(jsonEncode(_game()));
+        async.flushMicrotasks();
+
+        time = time.add(const Duration(seconds: 82));
+        async.elapse(const Duration(seconds: 1));
+
+        expect(states.first.penalties.single.secondsLeft, 82);
+        expect(states.last.bench[Side.away], contains('a8'));
+      });
+    });
   });
 
   test('E1 a goal goes to the server with the ticker code', () async {

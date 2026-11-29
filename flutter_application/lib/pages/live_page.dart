@@ -16,8 +16,9 @@ import '../widgets/tab_strip.dart';
 import '../widgets/team_comparison.dart';
 import '../widgets/team_switch.dart';
 
-/// How often the live page asks for the latest state (ADR-002).
-const livePollInterval = Duration(seconds: 1);
+/// How long the pages wait before they listen again after the connection
+/// broke (L1.1).
+const reconnectDelay = Duration(seconds: 2);
 
 enum LiveTab {
   history('Verlauf'),
@@ -29,7 +30,8 @@ enum LiveTab {
   final String label;
 }
 
-/// Live page for spectators (L1–L7, U4, U5): read only, refreshes itself.
+/// Live page for spectators (L1–L7, U4, U5): read only. It listens on the
+/// live channel of the game and shows each new state (ADR-007).
 ///
 /// Phone: scoreboard on top, tabs below. Phone sideways: scoreboard left,
 /// tabs right. Web: event history left, the other tabs right.
@@ -47,34 +49,38 @@ class _LivePageState extends State<LivePage> {
   bool _offline = false;
   LiveTab _tab = LiveTab.history;
   Side _tableSide = Side.home;
-  Timer? _timer;
+  StreamSubscription<GameState>? _live;
+  Timer? _reconnect;
 
   @override
   void initState() {
     super.initState();
-    _load();
-    _timer = Timer.periodic(livePollInterval, (_) => _load());
+    _listen();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _live?.cancel();
+    _reconnect?.cancel();
     super.dispose();
   }
 
-  /// Keeps the last state when the connection breaks and shows a notice (L1.1).
-  Future<void> _load() async {
-    try {
-      final state = await context.read<GameSource>().loadState(widget.gameId);
-      if (!mounted) return;
-      setState(() {
-        _state = state ?? _state;
-        _offline = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _offline = true);
-    }
+  void _listen() {
+    _live = context.read<GameSource>().watchState(widget.gameId).listen(
+        (state) => setState(() {
+              _state = state;
+              _offline = false;
+            }),
+        onError: (_) => setState(() => _offline = true),
+        onDone: _listenAgainLater);
+  }
+
+  /// Keeps the last state when the connection breaks, shows a notice and
+  /// listens again after [reconnectDelay] (L1.1).
+  void _listenAgainLater() {
+    if (!mounted) return;
+    setState(() => _offline = true);
+    _reconnect = Timer(reconnectDelay, _listen);
   }
 
   @override

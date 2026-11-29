@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:openapi/api.dart' as api;
+import 'package:stream_channel/stream_channel.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_errors.dart';
 import 'api_team_source.dart' show fetchLogo;
@@ -20,28 +24,33 @@ class _Answer {
 /// Asks the Dart server (api.yaml) instead of the demo.
 ///
 /// Every change sends the secret ticker code as X-Ticker-Code and gets the
-/// whole game back, so the page is up to date right away. In between the
-/// pages ask every second with the version they know: "nothing new" (204)
-/// costs no data, and the app lets clock and penalties count on by itself
-/// (ADR-002, ADR-003).
+/// whole game back, so the page is up to date right away. Changes made by
+/// someone else come over the live channel of the game, a WebSocket
+/// (ADR-007). In between, the app lets clock and penalties count on by
+/// itself (ADR-003).
 ///
 /// Answers: 409 → [RejectedAction] with the server's text, e.g. "Nur 2
 /// Auszeiten pro Halbzeit."; no answer at all → the error is passed on and
 /// the ticker shows "Nicht gesendet" (E1.6).
 class ApiGameSource implements GameSource {
-  /// [now] replaces the system time in tests.
-  ApiGameSource(api.ApiClient client, {DateTime Function()? now})
-      : _games = api.GamesApi(client),
+  /// [now] replaces the system time and [connect] the WebSocket in tests.
+  ApiGameSource(api.ApiClient client,
+      {DateTime Function()? now, StreamChannel<dynamic> Function(Uri)? connect})
+      : _server = Uri.parse(client.basePath),
+        _games = api.GamesApi(client),
         _events = api.EventsApi(client),
         _clock = api.ClockApi(client),
         _teams = api.TeamsApi(client),
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _connect = connect ?? WebSocketChannel.connect;
 
+  final Uri _server;
   final api.GamesApi _games;
   final api.EventsApi _events;
   final api.ClockApi _clock;
   final api.TeamsApi _teams;
   final DateTime Function() _now;
+  final StreamChannel<dynamic> Function(Uri) _connect;
 
   final Map<String, _Answer> _answers = {};
 
@@ -58,19 +67,57 @@ class ApiGameSource implements GameSource {
 
   @override
   Future<GameState?> loadState(String id) async {
-    final known = _answers[id];
     final api.Game? game;
     try {
-      game = await _games.getGame(id, version: known?.game.version);
+      game = await _games.getGame(id);
     } on api.ApiException catch (e) {
       if (e.code == 404 && e.innerException == null) return null;
       rethrow;
     }
-    // No game in the answer = 204, nothing changed since [known].
-    final answer = game == null ? known! : await _remember(game);
-    final seconds = _now().difference(answer.receivedAt).inSeconds;
-    return answer.state.advancedBy(seconds);
+    return _counted(await _remember(game!));
   }
+
+  /// Connects to ws://…/games/{id}/live and listens (ADR-007).
+  ///
+  /// Each message is the whole game, e.g. after Max's goal. Between two
+  /// messages a timer shows the clock counting on every second; it asks
+  /// the server nothing. When the connection breaks, the stream ends.
+  @override
+  Stream<GameState> watchState(String id) {
+    final socket = _connect(_server.replace(
+        scheme: _server.scheme == 'https' ? 'wss' : 'ws',
+        path: '/games/$id/live'));
+    Timer? everySecond;
+    StreamSubscription<_Answer>? messages;
+    late final StreamController<GameState> states;
+
+    void show(_Answer answer) {
+      states.add(_counted(answer));
+      everySecond ??= Timer.periodic(const Duration(seconds: 1),
+          (_) => states.add(_counted(_answers[id]!)));
+    }
+
+    states = StreamController(
+      onListen: () => messages = socket.stream
+          // asyncMap keeps the order, even while the squad is loading.
+          .asyncMap((message) => _remember(
+              api.Game.fromJson(jsonDecode(message as String))!))
+          .listen(show, onError: states.addError, onDone: () {
+        everySecond?.cancel();
+        states.close();
+      }),
+      onCancel: () {
+        everySecond?.cancel();
+        messages?.cancel();
+        socket.sink.close();
+      },
+    );
+    return states.stream;
+  }
+
+  /// The state of [answer] with the clock counted on to now (ADR-003).
+  GameState _counted(_Answer answer) => answer.state
+      .advancedBy(_now().difference(answer.receivedAt).inSeconds);
 
   @override
   Future<bool> isTickerCode(String gameId, String tickerCode) async {
@@ -206,9 +253,7 @@ class ApiGameSource implements GameSource {
 
   @override
   Future<void> toggleClock(String gameId, String tickerCode) async {
-    final answer = _answers[gameId]!;
-    final seconds = _now().difference(answer.receivedAt).inSeconds;
-    final running = answer.state.advancedBy(seconds).clockRunning;
+    final running = _counted(_answers[gameId]!).clockRunning;
     await _write(
         gameId,
         () => running

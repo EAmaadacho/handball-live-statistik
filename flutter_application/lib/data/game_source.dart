@@ -26,6 +26,14 @@ abstract class GameSource {
   /// What happens in game [id] right now, or null if there is no such game.
   Future<GameState?> loadState(String id);
 
+  /// Listens on the live channel of game [id] (ADR-007).
+  ///
+  /// The first state comes right away, a new one after every change, e.g.
+  /// Max's goal, and every second one with the clock counted on (ADR-003).
+  /// A lost connection gives an error or ends the stream; the pages then
+  /// show "Verbindung unterbrochen" and listen again (L1.1).
+  Stream<GameState> watchState(String id);
+
   /// Whether [tickerCode] allows ticking game [gameId] (ADR-005).
   Future<bool> isTickerCode(String gameId, String tickerCode);
 

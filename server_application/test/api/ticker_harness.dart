@@ -3,12 +3,15 @@ import 'dart:io';
 
 import 'package:server_application/api/game_access.dart';
 import 'package:server_application/api/game_api.dart';
+import 'package:server_application/api/live_api.dart';
 import 'package:server_application/api/ticker_api.dart';
 import 'package:server_application/storage/game_archive.dart';
 import 'package:server_application/storage/game_repository.dart';
 import 'package:server_application/storage/team_repository.dart';
 import 'package:server_application/storage/stored_game.dart';
 import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../domain/builders.dart';
 
@@ -28,8 +31,11 @@ const kaiInGoal = {
 class TickerHarness {
   final Directory dir = Directory.systemTemp.createTempSync('ticker_api_');
   DateTime now = at(0);
+  late GameAccess games;
   late TickerApi tickerApi;
   late GameApi gameApi;
+  late LiveApi liveApi;
+  final List<HttpServer> _servers = [];
 
   TickerHarness() {
     _start().games.save(StoredGame(
@@ -46,16 +52,36 @@ class TickerHarness {
   void restartServer() => _start();
 
   GameAccess _start() {
-    final games = GameAccess(
+    games = GameAccess(
         GameRepository.open('${dir.path}/games',
             archive: GameArchive.open('${dir.path}/archive.db')),
         now: () => now);
     tickerApi = TickerApi(games);
     gameApi = GameApi(TeamRepository.open('${dir.path}/teams.json'), games);
+    liveApi = LiveApi(games);
     return games;
   }
 
-  void delete() => dir.deleteSync(recursive: true);
+  Future<void> delete() async {
+    for (final server in _servers) {
+      await server.close(force: true);
+    }
+    dir.deleteSync(recursive: true);
+  }
+
+  /// Opens the live view of [gameId] like Lisa's browser (ADR-007).
+  ///
+  /// A WebSocket needs a real connection, so the live endpoint runs on a
+  /// free port of this computer. The ticker requests still go through
+  /// [send]; both use the same games.
+  Future<WebSocketChannel> openLiveView({String gameId = 'g1'}) async {
+    final server = await serve(liveApi.router.call, 'localhost', 0);
+    _servers.add(server);
+    final socket = WebSocketChannel.connect(
+        Uri.parse('ws://localhost:${server.port}/games/$gameId/live'));
+    await socket.ready;
+    return socket;
+  }
 
   /// Sends one ticker request at the time [now], with the right code.
   Future<(int, dynamic)> send(String method, String path,
@@ -69,9 +95,9 @@ class TickerHarness {
     return _read(response);
   }
 
-  /// Asks for the game like the live view, e.g. with `?version=5`.
-  Future<(int, dynamic)> view(String query) async => _read(await gameApi.router
-      .call(Request('GET', Uri.parse('http://localhost/games/g1$query'))));
+  /// Asks for the game like the live view does when it opens.
+  Future<(int, dynamic)> view() async => _read(await gameApi.router
+      .call(Request('GET', Uri.parse('http://localhost/games/g1'))));
 
   /// Status and JSON body; `null` for an answer without content (204).
   Future<(int, dynamic)> _read(Response response) async {

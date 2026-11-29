@@ -6,8 +6,7 @@ import '../domain/game.dart';
 /// The id is also the public viewer link (ADR-005).
 ///
 /// [version] counts the changes: 1 after creating, 2 after the first
-/// change and so on. The live view asks with it whether anything is new
-/// (ADR-002). The running clock does not change it (ADR-003).
+/// change and so on. The running clock does not change it (ADR-003).
 class StoredGame {
   final String id;
   final String homeTeamId;

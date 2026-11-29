@@ -8,6 +8,7 @@ import 'package:shelf_cors_headers/shelf_cors_headers.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:server_application/api/game_access.dart';
 import 'package:server_application/api/game_api.dart';
+import 'package:server_application/api/live_api.dart';
 import 'package:server_application/api/team_api.dart';
 import 'package:server_application/api/ticker_api.dart';
 import 'package:server_application/storage/game_archive.dart';
@@ -54,7 +55,8 @@ void main(List<String> args) async {
       .add(_router.call)
       .add(TeamApi(teams, logos: LogoStore('$dataDir/logos')).router.call)
       .add(GameApi(teams, games).router.call)
-      .add(TickerApi(games).router.call);
+      .add(TickerApi(games).router.call)
+      .add(LiveApi(games).router.call);
   final handler = Pipeline()
       .addMiddleware(logRequests())
       // The browser may send the team code header from another port.

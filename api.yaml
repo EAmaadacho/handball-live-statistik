@@ -4,6 +4,11 @@ servers:
 info:
   description: >-
     REST API of the Handball-Live-Statistik server.
+    Besides REST the server has one WebSocket, which OpenAPI cannot
+    describe: ws://localhost:8080/games/{gameId}/live (ADR-007). The live
+    view connects to it and listens. The server sends the game (schema
+    Game, the same JSON as GET /games/{gameId}) right away and again after
+    every change. An unknown game gives 404 instead of a connection.
   version: 0.1.0
   title: Handball-Live-Statistik API
 tags:
@@ -263,16 +268,9 @@ paths:
         - games
       summary: A game with both match reports, for everyone (viewer link)
       description: >-
-        The live view asks every second with the version it knows (ADR-002).
-        If nothing changed since, the answer is 204 without content.
+        Later changes come over the WebSocket /games/{gameId}/live, see the
+        description at the top (ADR-007).
       operationId: getGame
-      parameters:
-        - name: version
-          in: query
-          required: false
-          description: The version the live view already shows
-          schema:
-            type: integer
       responses:
         '200':
           description: The game
@@ -280,8 +278,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Game'
-        '204':
-          description: Nothing changed since this version
         '404':
           $ref: '#/components/responses/NotFound'
   /games/{gameId}/ticker-access:
@@ -970,7 +966,7 @@ components:
         id:
           type: string
         version:
-          description: Counts every change of the game, not the running clock (ADR-002)
+          description: Counts every change of the game, not the running clock (ADR-003)
           type: integer
         homeTeamId:
           description: To read the squad of the home team, e.g. for a player who arrives late (S1.4)

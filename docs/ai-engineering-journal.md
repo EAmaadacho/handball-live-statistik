@@ -11,7 +11,7 @@ Für alle Phasen galt dieselbe Arbeitsweise: Die KI erklärt das Thema und schl�
 | Ideenfindung | Vorgaben zusammenfassen, Themen sammeln und bewerten, Kursvorlage auswerten |
 | Einrichtung | Installationsplan für Flutter, Java, Git und VS Code ohne Administratorrechte, Repository aus der Kursvorlage, CI |
 | Anforderungen | User Stories mit Akzeptanzkriterien über Auswahlkarten schärfen, Lücken suchen, Handballregeln prüfen |
-| Architektur | Grundlagen erklären (Polling, Zustandslosigkeit, Speicherung), Optionen vergleichen, ADRs formulieren |
+| Architektur | Grundlagen erklären (Polling, später WebSocket, Zustandslosigkeit, Speicherung), Optionen vergleichen, ADRs formulieren |
 | Implementierung und Tests | Pseudocode für die Fachlogik, nach meiner Prüfung Dart-Code für Fachlogik, REST-API und Oberfläche, Unit- und Akzeptanztests |
 | Dokumentation | README, dieses Journal und Referat gemeinsam ausformulieren; die Inhalte stammen von mir |
 
@@ -38,6 +38,14 @@ Für alle Phasen galt dieselbe Arbeitsweise: Die KI erklärt das Thema und schl�
 **Interaktion.** Im nächsten Schritt bestätigte ich den Pseudocode „Zeitstrafe nimmt den Spieler vom Feld“. Danach schlugen die alten Tests fehl, zu Recht, denn die Testdaten waren falsch. Die KI passte sie an: Max sitzt seine Strafe ab und wird wieder eingewechselt, bevor er die nächste bekommt.
 
 **Reflexion.** Ohne die roten Tests hätte ich den Fehler nicht bemerkt. Die Tests prüften eine Situation, die es im Spiel nicht gibt, und sahen trotzdem richtig aus. Daraus nehme ich mit: Man muss testen, um das Verhalten des Codes zu sehen.
+
+## Nachtrag – Umstellung auf WebSocket
+
+**Kontext.** Phasen Architektur und Implementierung, 29. und 30.11.2026. Nach dem Referat kam die Rückmeldung, dass ein WebSocket besser passt als Polling. Bis dahin fragten Live- und Ticker-Seite jede Sekunde beim Server nach ([ADR-002](adr/002-polling-statt-websocket.md)). Diese Lösung hatte die KI empfohlen, weil sie einfacher ist und sich in der `api.yaml` beschreiben lässt.
+
+**Interaktion.** Die KI legte Pseudocode und drei Fragen mit Vor- und Nachteilen vor. Ich entschied: ein Kanal pro Spiel, auf dem Live- und Ticker-Seite horchen, der Server schickt nach jeder Änderung das ganze Spiel, und das Polling fällt weg ([ADR-007](adr/007-websocket-statt-polling.md)).
+
+**Reflexion.** Zwei Fehler fanden die neuen Tests: Das Abmelden vom Kanal funktionierte nicht, und ein Test hing 30 Sekunden. Daraus nehme ich mit: Eine Empfehlung der KI, die vor allem mit „einfacher“ begründet ist, hinterfrage ich, bevor ich sie übernehme.
 
 ## Gesamtreflexion
 

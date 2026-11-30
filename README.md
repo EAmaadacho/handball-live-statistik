@@ -1,6 +1,6 @@
 # Handball-Live-Statistik
 
-Die Handball-Live-Statistik ist eine Web-App für Amateur-Handballmannschaften. Am Spielfeldrand erfasst ein Ticker im Browser Tore, Paraden, Strafen und Auszeiten, Teams und Fans sehen Spielstand und Statistik live. Ein Beispiel: Max (Nr. 7, TV Mettmann) wirft in der 23. Minute das 12:11 gegen die HSG Hilden, eine Sekunde später zeigen alle Zuschauer-Seiten den neuen Stand und Max' Wurfquote. Gebaut ist sie mit Flutter Web, einem Dart-Server mit shelf und einer REST-API nach OpenAPI.
+Die Handball-Live-Statistik ist eine Web-App für Amateur-Handballmannschaften. Am Spielfeldrand erfasst ein Ticker im Browser Tore, Paraden, Strafen und Auszeiten, Teams und Fans sehen Spielstand und Statistik live. Ein Beispiel: Max (Nr. 7, TV Mettmann) wirft in der 23. Minute das 12:11 gegen die HSG Hilden, sofort zeigen alle Zuschauer-Seiten den neuen Stand und Max' Wurfquote. Gebaut ist sie mit Flutter Web, einem Dart-Server mit shelf und einer REST-API nach OpenAPI.
 
 KI-Einsatz bei der Entwicklung: [AI Engineering Journal](docs/ai-engineering-journal.md).
 
@@ -133,6 +133,20 @@ flutter run -d chrome --dart-define=SERVER_URL=http://127.0.0.1:8080
 Der Server läuft auf Port 8080 und meldet unter http://localhost:8080/health `{"status":"ok"}`. Der Client öffnet sich in Chrome und spricht mit diesem Server. Ohne `--dart-define=SERVER_URL=…` startet er im Demo-Modus mit Beispieldaten. Daten liegen in `server_application/data/` und sind nicht im Repository.
 
 Tests ausführen: `dart test` in `server_application`, `flutter test` in `flutter_application`.
+
+## App ausprobieren
+
+Server und Client laufen wie oben beschrieben. Ein Durchlauf dauert etwa 10 Minuten:
+
+1. **Team anlegen:** Auf der Startseite „Team anlegen“ wählen, z. B. TV Mettmann, Männer, Kürzel TVM. Den angezeigten Team-Link aufheben und „Zur Teamverwaltung“ öffnen.
+2. **Kader:** Mit „Spieler hinzufügen“ mindestens 7 Spieler eintragen, davon einen als Torwart, z. B. 1 Nora Neumann (Torwart) und 7 Max Mustermann. Optional ein Vereinslogo hochladen (PNG oder JPG, bis 500 KB).
+3. **Spiel anlegen:** „Spiel anlegen“ wählen, den Gegner eintragen (z. B. HSG Hilden) und mit „Spieler“ mindestens 7 Gegenspieler ergänzen. Für einen schnellen Durchlauf als Halbzeitlänge 10 Minuten wählen. Danach erscheinen der Ticker-Link und der Zuschauer-Link.
+4. **Live-Ansicht öffnen:** Den Zuschauer-Link kopieren und in einem zweiten Tab oder Fenster öffnen. Diese Seite zeigt ab jetzt jede Änderung sofort.
+5. **Aufstellung:** Im ersten Tab „Zum Ticker“ wählen. Für beide Teams einen freien Platz antippen und dann einen Spieler, bis alle 7 Plätze besetzt sind. Danach „Anpfiff“ wählen, und die Uhr läuft.
+6. **Ereignisse:** Einen Spieler auf dem Feld antippen und auf seiner Karte z. B. „Tor“, „Parade“ (der gegnerische Torwart hält seinen Wurf) oder „2 Minuten“ wählen. Mit „Wechseln“ kommt ein Spieler von der Bank. Unter dem Feld liegen die Auszeit-Knöpfe beider Teams, und ein Antippen der Uhr stoppt oder startet sie. Ein falsches Ereignis lässt sich mit „Rückgängig“ oder im Verlauf löschen.
+7. **Regeln:** Was die Regeln verbieten, ist ausgegraut und begründet, z. B. „Nur 2 Auszeiten pro Halbzeit.“
+8. **Zuschauen:** Im zweiten Tab stehen Stand, Uhr, Verlauf und Unterzahl. Die Reiter „Feld“, „Spiel“ und „Spieler“ zeigen Aufstellung, Teamvergleich und die Statistik je Spieler mit Wurf- und Paradenquote.
+9. **Spielende:** Am Ende einer Halbzeit hält die Uhr von selbst an. Dann erscheint „Halbzeit“, und in der zweiten Halbzeit „Abpfiff“. Ein Antippen der Uhr startet die zweite Halbzeit. Nach dem Abpfiff steht das Spiel in der Teamverwaltung als beendet, und der Zuschauer-Link zeigt weiter das Endergebnis, auch nach einem Neustart des Servers.
 
 ## Aufbau des Repositorys
 

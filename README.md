@@ -86,7 +86,7 @@ Die Fachlogik entstand zuerst als Pseudocode. So war die Hürde, den Code zu ver
 | Akzeptanztests | `test/acceptance/` starten den echten Server und sprechen nur über HTTP mit ihm; geschrieben nach jeder Story, eng am Beispiel im Kriterium |
 | Widget-Tests | `flutter_application/test/` |
 | Statische Analyse und CI | `dart analyze --fatal-infos` und `flutter analyze`, mit allen Tests bei jedem Push in GitHub Actions |
-| Kriterienzähler | `server_application/tool/criteria_coverage.dart` meldet in der CI Muss-Kriterien ohne Akzeptanztest (Stand 25.11.2026: keins) |
+| Kriterienzähler | `server_application/tool/criteria_coverage.dart` meldet in der CI Muss-Kriterien ohne Akzeptanztest (Stand 30.11.2026: keins) |
 
 Tests tragen die Kennung des Kriteriums im Namen und folgen dem Aufbau Vorbereiten / Ausführen / Prüfen, z. B.:
 
@@ -136,7 +136,7 @@ Tests ausführen: `dart test` in `server_application`, `flutter test` in `flutte
 
 ## App ausprobieren
 
-Server und Client laufen wie oben beschrieben. Ein Durchlauf dauert etwa 10 Minuten:
+Server und Client laufen wie oben beschrieben.
 
 1. **Team anlegen:** Auf der Startseite „Team anlegen“ wählen, z. B. TV Mettmann, Männer, Kürzel TVM. Den angezeigten Team-Link aufheben und „Zur Teamverwaltung“ öffnen.
 2. **Kader:** Mit „Spieler hinzufügen“ mindestens 7 Spieler eintragen, davon einen als Torwart, z. B. 1 Nora Neumann (Torwart) und 7 Max Mustermann. Optional ein Vereinslogo hochladen (PNG oder JPG, bis 500 KB).
@@ -161,6 +161,6 @@ Server und Client laufen wie oben beschrieben. Ein Durchlauf dauert etwa 10 Minu
 
 ## Stand und Ausblick
 
-Alle Muss-Stories sind umgesetzt, jedes der 48 Muss-Kriterien hat einen Akzeptanztest (Stand 25.11.2026). Die Kann-Stories in [docs/user-stories.md](docs/user-stories.md) waren nur vorgesehen, wenn Zeit bleibt. Login mit Passwort (T3) und eine Saisonstatistik über alle Spiele (T5) gehören zum Beispiel nicht zum aktuellen Stand.
+Alle Muss-Stories sind umgesetzt, jedes der 48 Muss-Kriterien hat einen Akzeptanztest (Stand 30.11.2026). Die Kann-Stories in [docs/user-stories.md](docs/user-stories.md) waren nur vorgesehen, wenn Zeit bleibt. Login mit Passwort (T3) und eine Saisonstatistik über alle Spiele (T5) gehören zum Beispiel nicht zum aktuellen Stand.
 
 Als Nächstes würde ich die App auf eine Liga ausrichten: mit Login und mit Saisons.

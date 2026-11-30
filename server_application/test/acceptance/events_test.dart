@@ -396,21 +396,19 @@ void main() {
     });
   });
 
-  group('L1 the live view asks for news', () {
-    test('L1 with the known version the answer is 204, after a goal 200',
+  group('L1 the live view listens for news (ADR-007)', () {
+    test('L1 the live view gets the game at once and again after a goal',
         () async {
       final match = await aStoppedGame();
-      final (_, before) = await server().get('/games/${match.gameId}');
-      final version = before['version'];
+      final live = await server().openLiveView(match.gameId);
 
-      final unchanged =
-          await server().status('/games/${match.gameId}?version=$version');
+      final first = await live.next;
       await match.event('goal', 'home', 'Max');
-      final changed =
-          await server().status('/games/${match.gameId}?version=$version');
+      final afterGoal = await live.next;
 
-      expect(unchanged, 204);
-      expect(changed, 200);
+      expect(first['score'], {'home': 0, 'away': 0});
+      expect(afterGoal['score'], {'home': 1, 'away': 0});
+      await live.cancel();
     });
   });
 

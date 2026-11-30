@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'demo_data.dart';
@@ -111,6 +112,30 @@ class DemoGameSource implements GameSource {
     if (!online) throw StateError('Keine Verbindung');
     if (!_states.containsKey(id)) return null;
     return _now(id);
+  }
+
+  /// The demo has no server: it sends the state every second, as if the
+  /// server had sent it. Without [online] each second brings an error.
+  @override
+  Stream<GameState> watchState(String id) {
+    Timer? everySecond;
+    late final StreamController<GameState> states;
+    void send() {
+      if (!online) {
+        states.addError(StateError('Keine Verbindung'));
+      } else if (_states.containsKey(id)) {
+        states.add(_now(id));
+      }
+    }
+
+    states = StreamController(
+      onListen: () {
+        send();
+        everySecond = Timer.periodic(const Duration(seconds: 1), (_) => send());
+      },
+      onCancel: () => everySecond?.cancel(),
+    );
+    return states.stream;
   }
 
   @override

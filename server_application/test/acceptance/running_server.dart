@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:async/async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:test_process/test_process.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../bin/server.dart';
 
@@ -51,10 +53,15 @@ class RunningServer {
   Future<Answer> get(String path, {String? code}) =>
       _send('GET', path, code: code);
 
-  /// Only the HTTP status, e.g. 204 for GET /games/{id}?version=5 when
-  /// nothing changed (the answer then has no body).
-  Future<int> status(String path, {String? tickerCode}) async =>
-      (await _request('GET', path, tickerCode: tickerCode)).statusCode;
+  /// Opens the live view of game [gameId] like a browser (ADR-007): each
+  /// message the server sends is one game as JSON.
+  Future<StreamQueue<Map<String, dynamic>>> openLiveView(String gameId) async {
+    final socket = WebSocketChannel.connect(
+        Uri.parse('${_host.replaceFirst('http', 'ws')}/games/$gameId/live'));
+    await socket.ready;
+    return StreamQueue(socket.stream.map(
+        (message) => jsonDecode(message as String) as Map<String, dynamic>));
+  }
 
   /// GET for answers that are a list, e.g. GET /teams/{id}/games.
   Future<(int, List<dynamic>)> getList(String path, {String? code}) async {

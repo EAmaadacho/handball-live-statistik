@@ -1,7 +1,15 @@
+import 'dart:convert';
+
+import 'package:async/async.dart';
 import 'package:test/test.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../domain/builders.dart';
 import 'ticker_harness.dart';
+
+/// The messages of the live view, each one a game as JSON.
+Stream<Map<String, dynamic>> messagesOf(WebSocketChannel socket) => socket.stream
+    .map((message) => jsonDecode(message as String) as Map<String, dynamic>);
 
 void main() {
   late TickerHarness harness;
@@ -9,65 +17,97 @@ void main() {
   setUp(() => harness = TickerHarness());
   tearDown(() => harness.delete());
 
-  group('L1 live view asks with the version (ADR-002)', () {
-    test('L1 without a version the whole game comes, at version 1', () async {
-      final (status, json) = await harness.view('');
-
-      expect(status, 200);
-      expect(json['version'], 1);
-      expect(json['homeTeamId'], 't1');
-    });
-
-    test('L1 nothing changed since version 1, the short answer is 204',
+  group('L1 the live view listens on the channel of its game (ADR-007)', () {
+    test('L1 Lisa gets the whole game as soon as she opens the live view',
         () async {
-      final (status, json) = await harness.view('?version=1');
+      final live = StreamQueue(messagesOf(await harness.openLiveView()));
 
-      expect(status, 204);
-      expect(json, isNull);
+      final game = await live.next;
+
+      expect(game['id'], 'g1');
+      expect(game['homeTeamId'], 't1');
+      expect(game['score'], {'home': 0, 'away': 0});
     });
 
-    test('L1 after the goal of Max the version is new and the game comes',
+    test('L1 after the goal of Max the new game comes without asking',
         () async {
       await harness.kickOff();
-      final (_, before) = await harness.view('');
+      final live = StreamQueue(messagesOf(await harness.openLiveView()));
+      await live.next;
       harness.now = at(5);
+
+      await harness.send('POST', '/games/g1/events',
+          body: {'type': 'goal', 'side': 'home', 'playerId': 'p-max'});
+      final game = await live.next;
+
+      expect(game['score'], {'home': 1, 'away': 0});
+      expect(game['events'], hasLength(1));
+    });
+
+    test('L1 Lisa and Tom both get the goal', () async {
+      await harness.kickOff();
+      final lisa = StreamQueue(messagesOf(await harness.openLiveView()));
+      final tom = StreamQueue(messagesOf(await harness.openLiveView()));
+      await lisa.next;
+      await tom.next;
+
       await harness.send('POST', '/games/g1/events',
           body: {'type': 'goal', 'side': 'home', 'playerId': 'p-max'});
 
-      final (status, json) =
-          await harness.view('?version=${before['version']}');
-
-      expect(status, 200);
-      expect(json['version'], before['version'] + 1);
-      expect(json['score'], {'home': 1, 'away': 0});
+      expect((await lisa.next)['score'], {'home': 1, 'away': 0});
+      expect((await tom.next)['score'], {'home': 1, 'away': 0});
     });
 
-    test('L1 the running clock does not change the version (ADR-003)',
+    test('L1 a refused action sends nothing, the next goal comes', () async {
+      final live = StreamQueue(messagesOf(await harness.openLiveView()));
+      await live.next;
+
+      // Before kick-off there are no goals (409).
+      final (status, _) = await harness.send('POST', '/games/g1/events',
+          body: {'type': 'goal', 'side': 'home', 'playerId': 'p-max'});
+      await harness.kickOff();
+
+      expect(status, 409);
+      // Only the three changes of the kick-off arrive: two lineups, start.
+      expect((await live.take(3)).last['clock']['running'], isTrue);
+    });
+
+    test('L1 after Lisa closes the live view the ticker still works',
         () async {
       await harness.kickOff();
-      final (_, atKickOff) = await harness.view('');
+      final socket = await harness.openLiveView();
+      await socket.sink.close();
 
-      harness.now = at(10);
-      final (status, _) =
-          await harness.view('?version=${atKickOff['version']}');
+      final (status, _) = await harness.send('POST', '/games/g1/events',
+          body: {'type': 'goal', 'side': 'home', 'playerId': 'p-max'});
+      await pumpEventQueue();
+      final (secondStatus, _) = await harness.send('POST', '/games/g1/events',
+          body: {'type': 'goal', 'side': 'home', 'playerId': 'p-max'});
 
-      expect(status, 204);
+      expect(status, 201);
+      expect(secondStatus, 201);
+      expect(harness.games.live.listenerCount('g1'), 0);
+    });
+
+    test('an unknown game has no live view (404)', () async {
+      expect(harness.openLiveView(gameId: 'xx'), throwsA(anything));
+    });
+
+    test('the viewer link without a version gives the whole game', () async {
+      final (status, json) = await harness.view();
+
+      expect(status, 200);
+      expect(json['version'], 1);
     });
 
     test('L1 the version stays after a server restart', () async {
       await harness.kickOff();
-      final (_, before) = await harness.view('');
+      final (_, before) = await harness.view();
 
       harness.restartServer();
-      final (_, after) = await harness.view('');
+      final (_, after) = await harness.view();
 
       expect(after['version'], before['version']);
-    });
-
-    test('a version that is no number gives the whole game', () async {
-      final (status, _) = await harness.view('?version=abc');
-
-      expect(status, 200);
     });
   });
 
@@ -79,7 +119,7 @@ void main() {
             body: {'type': type, 'side': 'home', 'playerId': 'p-max'});
       }
 
-      final (_, json) = await harness.view('');
+      final (_, json) = await harness.view();
 
       final max = (json['homeStatistics'] as List)
           .singleWhere((row) => row['playerId'] == 'p-max');
@@ -94,7 +134,7 @@ void main() {
     });
 
     test('L2 without a shot there is no shooting percentage', () async {
-      final (_, json) = await harness.view('');
+      final (_, json) = await harness.view();
 
       final max = (json['homeStatistics'] as List)
           .singleWhere((row) => row['playerId'] == 'p-max');
@@ -118,7 +158,7 @@ void main() {
       final (status, _) = await harness.send('POST', '/games/g1/clock/end');
 
       harness.restartServer();
-      final (_, json) = await harness.view('');
+      final (_, json) = await harness.view();
 
       expect(status, 200);
       expect(json['status'], 'finished');

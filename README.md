@@ -105,12 +105,12 @@ git clone https://github.com/eamaadacho/handball-live-statistik.git
 cd handball-live-statistik
 .\generate_code.bat
 
-# Fenster 1: Server
+# Im selben Fenster weiter: Server starten
 cd server_application
 dart run bin/server.dart
 
-# Fenster 2: Client
-cd flutter_application
+# Neues PowerShell-Fenster öffnen: Client starten
+cd handball-live-statistik\flutter_application
 flutter run -d chrome --dart-define=SERVER_URL=http://127.0.0.1:8080
 ```
 
@@ -121,12 +121,12 @@ git clone https://github.com/eamaadacho/handball-live-statistik.git
 cd handball-live-statistik
 chmod +x generate_code.sh && ./generate_code.sh
 
-# Terminal 1: Server
+# Im selben Terminal weiter: Server starten
 cd server_application
 dart run bin/server.dart
 
-# Terminal 2: Client
-cd flutter_application
+# Neues Terminal öffnen: Client starten
+cd handball-live-statistik/flutter_application
 flutter run -d chrome --dart-define=SERVER_URL=http://127.0.0.1:8080
 ```
 
